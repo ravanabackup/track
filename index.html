@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Sajin Rides - Speed Monitor</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --sky: #38bdf8;
+      --sky-glow: rgba(56,189,248,0.7);
+      --red: #ef4444;
+      --red-glow: rgba(239,68,68,0.8);
+      --green: #4ade80;
+      --slate-400: #94a3b8;
+      --slate-500: #64748b;
+      --slate-600: #475569;
+      --slate-700: #334155;
+      --slate-800: #1e293b;
+      --bg: #000;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(to bottom, #030712, #000000, #030712);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+
+    /* ── Header ────────────────────────────── */
+    .title {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--sky), #67e8f9);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 2px;
+    }
+    .subtitle {
+      font-size: 10px;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      margin-bottom: 32px;
+    }
+
+    /* ── Speedometer circle ────────────────── */
+    .speedo {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 0 auto 32px;
+      border-radius: 50%;
+      border: 2px solid var(--slate-800);
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.3s;
+    }
+    .speedo.over-limit {
+      border-color: var(--red);
+    }
+
+    .speedo .ping-ring {
+      display: none;
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid var(--red);
+      animation: ping 1.2s cubic-bezier(0,0,0.2,1) infinite;
+      opacity: 0.3;
+    }
+    .speedo.over-limit .ping-ring {
+      display: block;
+    }
+
+    @keyframes ping {
+      0%   { transform: scale(1); opacity: 0.3; }
+      75%, 100% { transform: scale(1.15); opacity: 0; }
+    }
+
+    .speed-value {
+      font-size: 4.5rem;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--sky);
+      text-shadow: 0 0 10px var(--sky-glow);
+      transition: color 0.3s, text-shadow 0.3s;
+    }
+    .speedo.over-limit .speed-value {
+      color: var(--red);
+      text-shadow: 0 0 18px var(--red-glow);
+    }
+
+    .speed-unit {
+      font-size: 0.85rem;
+      color: var(--slate-400);
+      margin-top: -2px;
+    }
+
+    .motion-badge {
+      margin-top: 12px;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      padding: 2px 12px;
+      border-radius: 999px;
+      background: rgba(51,65,85,0.4);
+      color: var(--slate-500);
+      transition: all 0.3s;
+    }
+    .motion-badge.moving {
+      background: rgba(74,222,128,0.15);
+      color: var(--green);
+    }
+
+    /* ── Input ─────────────────────────────── */
+    .input-label {
+      display: block;
+      text-align: left;
+      font-size: 10px;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 4px;
+    }
+    .speed-input {
+      width: 100%;
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--slate-800);
+      border-radius: 10px;
+      padding: 12px;
+      color: #fff;
+      font-size: 1.1rem;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 24px;
+      -moz-appearance: textfield;
+    }
+    .speed-input::-webkit-inner-spin-button,
+    .speed-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .speed-input:focus {
+      border-color: var(--sky);
+    }
+
+    /* ── Buttons ───────────────────────────── */
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn {
+      flex: 1;
+      border-radius: 10px;
+      border: 1px solid var(--slate-700);
+      padding: 12px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: transparent;
+      color: var(--slate-600);
+      transition: all 0.15s;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.96); }
+    .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+
+    .btn-start {
+      border-color: var(--sky);
+      color: #7dd3fc;
+    }
+    .btn-start:not(:disabled):hover {
+      background: rgba(56,189,248,0.12);
+    }
+    .btn-stop {
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+    .btn-stop:not(:disabled):hover {
+      background: rgba(239,68,68,0.12);
+    }
+    .btn-pip {
+      flex: 0 0 auto;
+      color: var(--slate-400);
+    }
+    .btn-pip:hover {
+      border-color: var(--sky);
+      color: #7dd3fc;
+    }
+
+    /* ── Status ─────────────────────────────── */
+    .status {
+      margin-top: 24px;
+      font-size: 0.85rem;
+      color: var(--slate-500);
+      transition: color 0.3s;
+    }
+    .status.active {
+      color: var(--green);
+    }
+    .voice-info {
+      margin-top: 4px;
+      font-size: 9px;
+      color: var(--slate-700);
+    }
+
+    /* ── Queue indicator ───────────────────── */
+    .queue-info {
+      margin-top: 8px;
+      font-size: 9px;
+      color: var(--slate-700);
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1 class="title">Sajin Rides</h1>
+  <p class="subtitle">Speed Monitor</p>
+
+  <!-- Speedometer -->
+  <div class="speedo" id="speedo">
+    <div class="ping-ring"></div>
+    <span class="speed-value" id="speedValue">0</span>
+    <span class="speed-unit">km/h</span>
+    <span class="motion-badge" id="motionBadge">Halt</span>
+  </div>
+
+  <!-- Speed limit -->
+  <label class="input-label" for="limitInput">Speed Limit (km/h)</label>
+  <input class="speed-input" type="number" id="limitInput" value="60" min="1" max="300" />
+
+  <!-- Buttons -->
+  <div class="btn-row">
+    <button class="btn btn-start" id="btnStart">▶ Start</button>
+    <button class="btn btn-stop" id="btnStop" disabled>■ Stop</button>
+    <button class="btn btn-pip" id="btnPip" title="Picture in Picture" style="display:none;">⧉ PiP</button>
+  </div>
+
+  <!-- Status -->
+  <p class="status" id="statusMsg">Ready to start</p>
+  <p class="voice-info" id="voiceInfo">Voice: loading…</p>
+  <p class="queue-info" id="queueInfo"></p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ─── Constants ───────────────────────────────────────────────
+  var MOVING_THRESHOLD_KMH = 2;
+  var REPEAT_ALERT_MS = 4500;
+
+  // ─── DOM refs ────────────────────────────────────────────────
+  var speedoEl     = document.getElementById("speedo");
+  var speedValEl   = document.getElementById("speedValue");
+  var motionBadge  = document.getElementById("motionBadge");
+  var limitInput   = document.getElementById("limitInput");
+  var btnStart     = document.getElementById("btnStart");
+  var btnStop      = document.getElementById("btnStop");
+  var btnPip       = document.getElementById("btnPip");
+  var statusMsg    = document.getElementById("statusMsg");
+  var voiceInfoEl  = document.getElementById("voiceInfo");
+  var queueInfoEl  = document.getElementById("queueInfo");
+
+  // ─── State ───────────────────────────────────────────────────
+  var isTracking   = false;
+  var currentSpeed = 0;
+  var speedLimit   = 60;
+  var motionState  = "halt";      // "halt" | "moving"
+  var watchId      = null;
+  var repeatTimer  = null;
+  var wakeLock     = null;
+  var selectedVoice = null;
+  var wasAboveLimit = false;
+  var pipWindow    = null;
+
+  // ─── Speech Queue ────────────────────────────────────────────
+  // This is the key fix: we never overlap voices.
+  // Messages are queued; the next one plays only after the current
+  // utterance fires its "onend" event.
+  var speechQueue  = [];
+  var isSpeaking   = false;
+
+  function processQueue() {
+    if (!("speechSynthesis" in window)) return;
+    if (isSpeaking) return;
+    if (speechQueue.length === 0) {
+      updateQueueInfo();
+      return;
+    }
+
+    var message = speechQueue.shift();
+    var utterance = new SpeechSynthesisUtterance(message);
+    if (selectedVoice) utterance.voice = selectedVoice;
+    utterance.pitch = 1.08;
+
+    isSpeaking = true;
+    updateQueueInfo();
+
+    utterance.onend = function () {
+      isSpeaking = false;
+      processQueue();
+    };
+    utterance.onerror = function () {
+      isSpeaking = false;
+      processQueue();
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function speak(message) {
+    if (!("speechSynthesis" in window)) return;
+    speechQueue.push(message);
+    updateQueueInfo();
+    processQueue();
+  }
+
+  function clearSpeechQueue() {
+    speechQueue = [];
+    isSpeaking = false;
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    updateQueueInfo();
+  }
+
+  function updateQueueInfo() {
+    if (speechQueue.length > 0) {
+      queueInfoEl.textContent = "🔊 Queue: " + speechQueue.length + " pending";
+    } else if (isSpeaking) {
+      queueInfoEl.textContent = "🔊 Speaking…";
+    } else {
+      queueInfoEl.textContent = "";
+    }
+  }
+
+  // ─── Voice Selection ─────────────────────────────────────────
+  function pickVoice() {
+    if (!("speechSynthesis" in window)) return null;
+    var voices = window.speechSynthesis.getVoices();
+    if (!voices.length) return null;
+
+    var keywords = ["female","woman","siri","google uk english female","aria","zira","jenny","susan"];
+
+    var found = null;
+    for (var i = 0; i < voices.length; i++) {
+      var name = voices[i].name.toLowerCase();
+      for (var k = 0; k < keywords.length; k++) {
+        if (name.indexOf(keywords[k]) !== -1) { found = voices[i]; break; }
+      }
+      if (found) break;
+    }
+    if (!found) {
+      for (var j = 0; j < voices.length; j++) {
+        if (voices[j].lang.toLowerCase().indexOf("en") === 0) { found = voices[j]; break; }
+      }
+    }
+    return found || voices[0];
+  }
+
+  function initVoice() {
+    selectedVoice = pickVoice();
+    if (selectedVoice) {
+      voiceInfoEl.textContent = "Voice: " + selectedVoice.name;
+    }
+  }
+
+  initVoice();
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.onvoiceschanged = initVoice;
+  }
+
+  // ─── PiP ─────────────────────────────────────────────────────
+  var pipSupported = "documentPictureInPicture" in window;
+  if (pipSupported) btnPip.style.display = "";
+
+  function updatePipView() {
+    if (!pipWindow || pipWindow.closed) return;
+    var doc = pipWindow.document;
+    var s = doc.getElementById("pip-speed");
+    var l = doc.getElementById("pip-limit");
+    var st = doc.getElementById("pip-state");
+    var tr = doc.getElementById("pip-tracking");
+    if (s) s.textContent = Math.round(currentSpeed) + " km/h";
+    if (l) l.textContent = "Limit " + Math.round(speedLimit) + " km/h";
+    if (st) st.textContent = motionState === "moving" ? "Vehicle moving" : "Vehicle is in halt";
+    if (tr) {
+      tr.textContent = isTracking ? "Monitoring ON" : "Monitoring OFF";
+      tr.className = isTracking ? "on" : "off";
+    }
+  }
+
+  function openPip() {
+    if (!pipSupported) return;
+    window.documentPictureInPicture.requestWindow({ width: 330, height: 220 }).then(function (win) {
+      pipWindow = win;
+      win.document.head.innerHTML =
+        '<style>' +
+        'body{margin:0;background:#000;color:#e2e8f0;display:grid;place-items:center;height:100vh;font-family:system-ui,sans-serif;text-align:center;}' +
+        '.speed{font-size:44px;color:#38bdf8;text-shadow:0 0 10px rgba(56,189,248,0.6);}' +
+        '.on{color:#4ade80;}.off{color:#f87171;}' +
+        '</style>';
+      win.document.body.innerHTML =
+        '<div>' +
+        '<div id="pip-speed" class="speed">0 km/h</div>' +
+        '<div id="pip-limit">Limit ' + speedLimit + '</div>' +
+        '<div id="pip-state">Vehicle is in halt</div>' +
+        '<div id="pip-tracking" class="off">Monitoring OFF</div>' +
+        '</div>';
+      updatePipView();
+    });
+  }
+
+  // ─── Wake Lock ────────────────────────────────────────────────
+  function requestWakeLock() {
+    if (!("wakeLock" in navigator)) return;
+    navigator.wakeLock.request("screen").then(function (wl) {
+      wakeLock = wl;
+    }).catch(function () {
+      setStatus("Keep screen on for best results.");
+    });
+  }
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release(); wakeLock = null; }
+  }
+
+  // ─── Alerts ───────────────────────────────────────────────────
+  function stopRepeatingAlert() {
+    if (repeatTimer) clearInterval(repeatTimer);
+    repeatTimer = null;
+  }
+
+  function startRepeatingAlert() {
+    stopRepeatingAlert();
+    repeatTimer = setInterval(function () {
+      if (currentSpeed > speedLimit) {
+        speak("Sir, you are above " + Math.round(currentSpeed) + " speed");
+      }
+    }, REPEAT_ALERT_MS);
+  }
+
+  // ─── UI helpers ───────────────────────────────────────────────
+  function setStatus(msg) {
+    statusMsg.textContent = msg;
+    statusMsg.className = isTracking ? "status active" : "status";
+  }
+
+  function updateUI() {
+    var rounded = Math.round(currentSpeed);
+    speedValEl.textContent = rounded;
+
+    var over = currentSpeed > speedLimit;
+    if (over) {
+      speedoEl.classList.add("over-limit");
+    } else {
+      speedoEl.classList.remove("over-limit");
+    }
+
+    if (motionState === "moving") {
+      motionBadge.textContent = "Moving";
+      motionBadge.classList.add("moving");
+    } else {
+      motionBadge.textContent = "Halt";
+      motionBadge.classList.remove("moving");
+    }
+
+    btnStart.disabled = isTracking;
+    btnStop.disabled = !isTracking;
+
+    updatePipView();
+  }
+
+  // ─── Position handler ─────────────────────────────────────────
+  function onPosition(position) {
+    var raw = position.coords.speed;
+    var speedKmh = Math.max(0, (raw == null ? 0 : raw) * 3.6);
+    currentSpeed = speedKmh;
+
+    var moving = speedKmh > MOVING_THRESHOLD_KMH;
+    var nextState = moving ? "moving" : "halt";
+
+    if (motionState !== nextState) {
+      motionState = nextState;
+      speak(nextState === "moving" ? "Vehicle moving" : "Vehicle is in halt");
+    }
+
+    if (speedKmh > speedLimit) {
+      if (!wasAboveLimit) {
+        wasAboveLimit = true;
+        speak("Sir, you are above " + Math.round(speedKmh) + " speed");
+        startRepeatingAlert();
+      }
+    } else {
+      wasAboveLimit = false;
+      stopRepeatingAlert();
+    }
+
+    updateUI();
+  }
+
+  function onPositionError(err) {
+    setStatus("GPS error: " + err.message);
+  }
+
+  // ─── Start / Stop ─────────────────────────────────────────────
+  function startTracking() {
+    if (isTracking) return;
+
+    watchId = navigator.geolocation.watchPosition(onPosition, onPositionError, {
+      enableHighAccuracy: true,
+      maximumAge: 0
+    });
+
+    isTracking = true;
+    setStatus("Monitoring started");
+    speak("Sajin Rides monitoring started");
+    requestWakeLock();
+    updateUI();
+  }
+
+  function stopTracking() {
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+
+    stopRepeatingAlert();
+    clearSpeechQueue();
+
+    isTracking = false;
+    currentSpeed = 0;
+    motionState = "halt";
+    wasAboveLimit = false;
+    setStatus("Monitoring stopped");
+    releaseWakeLock();
+    updateUI();
+  }
+
+  // ─── Event listeners ──────────────────────────────────────────
+  btnStart.addEventListener("click", startTracking);
+  btnStop.addEventListener("click", stopTracking);
+  btnPip.addEventListener("click", openPip);
+
+  limitInput.addEventListener("input", function () {
+    var v = parseInt(limitInput.value, 10);
+    if (!isNaN(v) && v > 0) speedLimit = v;
+    updatePipView();
+  });
+
+  // ─── Initial render ───────────────────────────────────────────
+  updateUI();
+})();
+</script>
+
+</body>
+</html>
